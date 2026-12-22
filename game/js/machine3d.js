@@ -30,9 +30,9 @@ function geos() {
     plate: ext(plate, 0.05, 0.008),
     disc: new THREE.CircleGeometry(0.502, 72),
     ring: new THREE.TorusGeometry(0.508, 0.013, 12, 96),
-    nail: mergeGeometries([new THREE.CylinderGeometry(0.0036, 0.0036, 0.034, 8).rotateX(Math.PI / 2), new THREE.SphereGeometry(0.0062, 10, 8).scale(1, 1, 0.6).translate(0, 0, 0.018)]),
+    nail: mergeGeometries([new THREE.CylinderGeometry(0.0036, 0.0036, 0.034, 6, 1, true).rotateX(Math.PI / 2), new THREE.SphereGeometry(0.0062, 8, 3, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.6).translate(0, 0, 0.018)]),
     ball: new THREE.SphereGeometry(BALL, 18, 14),
-    lowBall: new THREE.SphereGeometry(0.019, 10, 8),
+    lowBall: new THREE.SphereGeometry(0.019, 8, 6),
     bulb: new THREE.SphereGeometry(0.0125, 10, 8),
     petal: ext(petal, 0.022, 0.002), blade: ext(blade, 0.012, 0.001), wing: ext(wing, 0.03, 0.003),
     glow: new THREE.PlaneGeometry(0.11, 0.11),
@@ -262,7 +262,7 @@ export class Machine3D {
     if (board) board.mills.forEach((m, k) => { this.mills[k].rotation.z = -m.a; });
     if (this.gate) { const open = board && board.attacker.open; this.gateA = damp(this.gateA || 0, open ? 1 : 0, 18, dt); this.gate.rotation.x = this.gateA * 1.45; this.gateGlow.material.color.set(open && Math.sin(this.t * 22) > 0 ? '#ffffff' : '#ffb02a').multiplyScalar(open ? 1.8 : 0.4); }
     if (this.wings) { const open = board && board.wings.open; for (const w of this.wings) { w.a = damp(w.a, open ? 1 : 0, 20, dt); w.p.rotation.z = w.side * w.a * 0.95; } this.veeT = Math.max(0, (this.veeT || 0) - dt); this.vee.material.opacity = Math.max(this.veeT, party ? 0.5 + 0.4 * Math.sin(this.t * 14) : 0.12); }
-    if (this.lcd && !st.locked) { this.lcdT = (this.lcdT || 0) + dt; if (st.active || this.lcdT > 0.12) { this.lcd.draw(board, this.lcdT); this.lcdTex.needsUpdate = true; this.lcdT = 0; } }
+    if (this.lcd && !st.locked) { this.lcdT = (this.lcdT || 0) + dt; if (this.lcdT > (st.active ? 0.03 : 0.16)) { this.lcd.draw(board, this.lcdT); this.lcdTex.needsUpdate = true; this.lcdT = 0; } }
     if (this.screenMat) this.screenMat.color.setScalar(0.04 + 0.96 * this.power);
     this.drawBalls(board);
     this.trays(dt, st);

@@ -2,8 +2,9 @@
 // through the real buttons to its first closing time, reloads, comes back from being away, and breaks the house.
 // Fails on any script error. Saves screenshots to build/screens.
 // ?manual stops the real-time clock: the test drives it with __pw.advance, so slow software 3D cannot change results.
-// Three parts run side by side: 'play' (by hand, then the bot to closing time), 'return' (saving, being away, the
-// ending) and 'phone' (an upright phone).
+// Four parts run side by side: 'play' (by hand, then the bot to closing time), 'return' (saving, being away, the
+// ending) and 'phone' (an upright phone)
+// and 'rest' (the picture is drawn less often when nobody needs it).
 // Run: node tests/smoke.mjs [dir] [part]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -13,7 +14,7 @@ import { serve } from '../tools/serve.mjs';
 
 const part = process.argv[3];
 if (!part) {
-  const codes = await Promise.all(['play', 'return', 'phone'].map((name) => new Promise((res) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), process.argv[2] || 'game', name]); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (code) => { console.log(`-- ${name}\n${out.trim()}`); res(code); }); })));
+  const codes = await Promise.all(['play', 'return', 'phone', 'rest'].map((name) => new Promise((res) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), process.argv[2] || 'game', name]); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (code) => { console.log(`-- ${name}\n${out.trim()}`); res(code); }); })));
   console.log(codes.every((c) => c === 0) ? 'SMOKE PASS' : 'SMOKE FAIL'); process.exit(codes.every((c) => c === 0) ? 0 : 1);
 }
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -89,6 +90,16 @@ await st(() => { const g = window.__pw.game; g.machines[5].paid = 40e12 - 5; for
 if (part === 'phone') {
 const phone = await context.newPage(); watch(phone); await phone.setViewportSize({ width: 390, height: 844 }); await phone.goto(`${base}?manual&fresh&seed=7`); await ready(phone); await phone.locator('[data-act=start]').click({ force: true }); await phone.evaluate(() => { const g = window.__pw.game; g.balls = 900; g.stats.earned = 900; g.setDial(59); g.setHold(true); window.__pw.advance(12); }); await phone.evaluate(() => window.__pw.settle()); await phone.waitForTimeout(350); await phone.screenshot({ path: `${OUT}/13-phone.png` });
 const off = await phone.evaluate(() => [...document.querySelectorAll('#hud button, #tabs button, .seat, #dial, #balls')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && getComputedStyle(e).pointerEvents !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1); }).map((e) => e.id || e.textContent)); check(!off.length, `everything fits on a phone ${off.join(', ')}`);
+}
+
+// ---------- resting: frames are counted with drawing switched off, so software 3D does not slow the clock ----------
+if (part === 'rest') {
+page = await context.newPage(); watch(page); await page.goto(`${base}?manual&fresh&seed=7`); await ready(page);
+const rate = () => st(() => window.__pw.rate); const count = () => st(async () => { const a = window.__pw.frames; const t = performance.now(); await new Promise((r) => { setTimeout(r, 2500); }); return ((window.__pw.frames - a) / (performance.now() - t)) * 1000; });
+check(await rate() === 30, 'the title draws 30 times a second'); await click('[data-act=start]'); await st(() => window.__pw.settle()); await page.mouse.move(300, 300); check(await rate() === 60, 'playing draws 60 times a second');
+await click('[data-act=settings]'); check(await rate() === 30, 'an open card slows it down'); await click('#card [data-act=set][data-name=fps][data-v="30"]'); await click('#card [data-act=close]'); check(await rate() === 30, 'the player can choose 30'); await click('[data-act=settings]'); await click('#card [data-act=set][data-name=fps][data-v="60"]'); await click('#card [data-act=close]'); check(await rate() === 60, 'and go back to 60');
+await st(() => { const real = performance.now.bind(performance); performance.now = () => real() + 21000; }); check(await rate() === 30, 'watching for 20 seconds slows it down'); await page.mouse.move(320, 300); check(await rate() === 60, 'a move of the mouse wakes it'); await st(() => { document.hasFocus = () => false; }); check(await rate() === 15, 'another window in front slows it further'); const n = await count(); check(n > 4 && n < 20, `frames really are skipped (${n.toFixed(0)} a second)`);
+await page.close(); page = await context.newPage(); watch(page); await page.goto(`${base}?fresh&seed=7`); await ready(page); check(await st(() => window.__pw.scene.starved && window.__pw.scene.quality === 'low' && window.__pw.scene.canvas.width * window.__pw.scene.canvas.height < 4e5), 'a browser without a graphics card gets a small, light picture');
 }
 
 check(!errors.length, `no script errors ${errors.slice(0, 5).join(' | ')}`); await browser.close(); server.close(); console.log(failures.length ? `part ${part}: FAIL (${failures.length}): ${failures.join('; ')}` : `part ${part}: ok`); process.exit(failures.length ? 1 : 0);

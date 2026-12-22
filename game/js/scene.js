@@ -13,12 +13,15 @@ import { MACHINES, PRIZES } from './data.js';
 import { Board } from './board.js';
 
 const FOV = 45;
+// The most pixels drawn in one frame, however large or dense the screen is. Bigger windows are scaled up from this.
+const PIXELS = { high: 2.1e6, low: 0.9e6, software: 0.35e6 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export class Scene {
   constructor(canvas, { quality = 'high' } = {}) {
     this.canvas = canvas; this.quality = quality;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low', powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low', powerPreference: 'default' }); // the everyday graphics chip is enough
+    const gl = this.renderer.getContext(); const info = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''; this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(this.gpu); this.starved = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.02;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#0d0607'); this.scene.fog = new THREE.FogExp2('#1c0c0c', 0.045);
     this.env = makeEnvironment(this.renderer); this.scene.environment = this.env; this.scene.environmentIntensity = 0.62;
@@ -41,7 +44,8 @@ export class Scene {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.45, 1.05);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.3, 1.05);
+    const size = this.bloom.setSize; this.bloom.setSize = (w, h) => size.call(this.bloom, w / 2, h / 2); // glow is soft anyway: work it out at half size
     this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
   }
   setQuality(q) { if (q === this.quality) return; this.quality = q; if (this.composer) this.composer.dispose(); this.buildComposer(); const { w, h } = this; this.w = 0; this.resize(w, h); }
@@ -55,8 +59,8 @@ export class Scene {
 
   resize(w, h) {
     if (!w || !h || (w === this.w && h === this.h)) return;
-    this.w = w; this.h = h; const cap = this.quality === 'high' ? 1.75 : 1; const r = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt((this.quality === 'high' ? 3.4e6 : 1.3e6) / (w * h)));
-    this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); if (this.composer) { this.composer.setPixelRatio(r); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); }
+    this.w = w; this.h = h; const cap = this.quality === 'high' ? 1.5 : 1; const r = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(PIXELS[this.starved ? 'software' : this.quality] / (w * h)));
+    this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); if (this.composer) { this.composer.setPixelRatio(r); this.composer.setSize(w, h); }
     this.camera.aspect = w / h; this.applyInsets();
   }
   // The panels cover the right (or bottom) of the canvas: shift the picture so the machine sits in the free part.
@@ -82,6 +86,10 @@ export class Scene {
     this.view = view; this.seat = seat; this.k = 0; this.dur = clamp(0.55 + far * 0.13, 0.6, 1.7); this.applyInsets();
   }
   get moving() { return this.k < 1; }
+  // Draw fewer pixels still, for a browser that paints without the graphics card.
+  starve() { this.starved = true; const { w, h } = this; this.w = 0; this.resize(w, h); }
+  // From the stool you see your own machine and the edges of its neighbours; the rest is not drawn.
+  inSight(i) { if (this.view !== 'seat' || this.moving || !this.w) return true; const need = (this.cur.p.z - 0.09) * 2 * Math.tan((FOV * Math.PI) / 360); const dx = seatX(i) - seatX(this.seat) - (this.shiftX / this.h) * need; return Math.abs(dx) - 0.75 < (need * this.w) / this.h / 2 + 0.2; }
 
   handle(events, game) {
     const m = this.machines[game.seat];
@@ -109,7 +117,7 @@ export class Scene {
     const seatedView = this.view !== 'title';
     this.machines.forEach((m, i) => {
       const locked = !game.unlocked(i) || this.closing > 0.15 + ((i * 5) % 6) * 0.13; const active = i === seat && seatedView; const near = Math.abs(i - this.seat) <= 1; const wide = this.view !== 'seat' || this.moving; const staffed = game.regs[i] > 0 && i !== seat;
-      m.group.visible = this.view !== 'seat' || this.moving || Math.abs(i - this.seat) <= 2; if (!m.group.visible) return;
+      m.group.visible = this.inSight(i); if (!m.group.visible) return;
       let board = null; if (i === seat) board = game.boards[i] || null; else if (staffed && !locked && (near || wide) && this.quality !== 'low') board = this.demoBoard(i, game, dt); else if (this.demo[i]) board = this.demo[i].b;
       m.update(dt, { board: locked ? null : board, active, locked, beaten: game.machines[i].beaten, dial: i === seat ? (game.hands.right && board && board.wantRight ? 98 : game.dial) : 60, coin: i === seat ? game.coinOn : staffed, fill: i === seat ? clamp(Math.log10(1 + game.balls / MACHINES[i].base) / 5) : staffed ? 0.55 : 0, jackpots: i === seat ? extra.jackpots || 0 : this.jackpots[i], paid: game.machines[i].paid, detail: near || wide });
     });

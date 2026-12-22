@@ -19,8 +19,9 @@ const state = { phase: 'loading', game: null, view: 'title', hasSave: false, sav
 const newSeed = () => Number(params.get('seed')) || Math.floor(Math.random() * 1e9) + 1;
 let scene; let ui; let fx; let hiddenAt = 0;
 const saver = new Saver();
-const prefs = { quality: 'high' };
+const prefs = { quality: 'high', fps: 60 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('midnight-pachinko.prefs') || '{}')); } catch { /* blocked storage: defaults */ }
+if (prefs.fps !== 30) prefs.fps = 60;
 if (params.get('quality')) prefs.quality = params.get('quality');
 const savePrefs = () => { try { localStorage.setItem('midnight-pachinko.prefs', JSON.stringify(prefs)); } catch { /* blocked */ } };
 
@@ -79,8 +80,8 @@ function closeUp() {
 }
 
 // ---------- settings ----------
-function openSettings() { openModal('settings', settingsHTML(state.game, { volume: audio.volume, ambience: audio.ambienceOn, music: audio.musicOn, quality: prefs.quality, where: saver.where })); $('code').value = Saver.exportCode(state.game); }
-function setOption(name, v) { if (name === 'quality') { prefs.quality = v; prefs.chosen = true; pace.done = true; savePrefs(); scene.setQuality(v); } else if (name === 'ambience') audio.setAmbience(v === 'true'); else audio.setMusic(v === 'true'); const code = $('code').value; openSettings(); $('code').value = code; }
+function openSettings() { openModal('settings', settingsHTML(state.game, { volume: audio.volume, ambience: audio.ambienceOn, music: audio.musicOn, quality: prefs.quality, fps: prefs.fps, where: saver.where })); $('code').value = Saver.exportCode(state.game); }
+function setOption(name, v) { if (name === 'quality') { prefs.quality = v; prefs.chosen = true; pace.done = true; savePrefs(); scene.setQuality(v); } else if (name === 'fps') { prefs.fps = Number(v); savePrefs(); } else if (name === 'ambience') audio.setAmbience(v === 'true'); else audio.setMusic(v === 'true'); const code = $('code').value; openSettings(); $('code').value = code; }
 
 function onClick(ev) {
   if (state.closing && state.closeDone) { state.closeDone(); return; }
@@ -114,19 +115,35 @@ function layout() {
 }
 
 // ---------- the loop ----------
-let last = performance.now();
-// A slow computer gets the light picture by itself, once, unless the player chose one.
-const pace = { t: 0, n: 0, done: MANUAL || prefs.chosen || prefs.quality === 'low' };
+// The picture is drawn only as often as it helps, so the game does not keep the graphics card busy for nothing:
+// 60 times a second while you play, 30 while you only watch (or on the title and in a card), 15 while another
+// window is in use, and not at all in a hidden tab. A fast screen (144 Hz) no longer means more work.
+const IDLE = 20; // seconds without a hand on anything before it counts as watching
+let last = performance.now(); let lastTick = last; let tick = 1 / 60; let skipped = 0; let touched = last;
+function wantFps(now) {
+  if (!document.hasFocus()) return 15;
+  if (state.phase !== 'play' || modalKind()) return 30;
+  if (scene.moving || state.game.hold) return prefs.fps;
+  return now - touched > IDLE * 1000 ? 30 : prefs.fps;
+}
+// A slow computer gets the light picture by itself, once, unless the player chose one. Counts screen refreshes:
+// they only fall behind when a frame takes too long.
+const pace = { t: 0, n: 0, slow: 0, done: MANUAL || prefs.chosen || prefs.quality === 'low' };
 function watchPace(dt) {
-  if (pace.done || state.phase !== 'play' || document.hidden) return; pace.t += dt; pace.n++; if (pace.t < 6) return;
-  if (pace.n / pace.t < 30) { if (++pace.slow >= 2) { pace.done = true; prefs.quality = 'low'; savePrefs(); scene.setQuality('low'); ui.toast('Switched to light graphics so the balls run smoothly'); } } else pace.slow = 0; pace.t = 0; pace.n = 0;
+  if (pace.done || state.phase !== 'play' || !document.hasFocus()) { pace.t = 0; pace.n = 0; return; } pace.t += dt; pace.n++; if (pace.t < 4) return;
+  if (pace.n / pace.t < 32) { if (++pace.slow >= 2) { pace.done = true; prefs.quality = 'low'; savePrefs(); scene.setQuality('low'); ui.toast('Switched to light graphics so the balls run smoothly'); } } else pace.slow = 0; pace.t = 0; pace.n = 0;
 }
-pace.slow = 0;
 function frame(now) {
-  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now; const g = state.game; watchPace(dt);
+  requestAnimationFrame(frame);
+  const since = Math.min(0.25, Math.max(0, (now - lastTick) / 1000)); lastTick = now; watchPace(since); if (since > 0.002) tick += (Math.min(since, 0.05) - tick) * 0.1;
+  // Every n-th refresh, never "whenever 16 ms are over": an even beat looks smoother than an exact one.
+  // Rounded towards less work: a 144 Hz screen gets 48, a 240 Hz one 60, a 75 Hz one keeps its 75.
+  if (++skipped < Math.max(1, Math.ceil(1 / wantFps(now) / tick - 0.3))) return; skipped = 0;
+  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now; const g = state.game; drawn++;
   if (state.phase === 'play' && !MANUAL && !document.hidden && !state.closing && modalKind() !== 'confirm') { g.step(dt); flush(); }
-  if (!window.__pw.still) show(dt); requestAnimationFrame(frame);
+  if (!window.__pw.still) show(dt);
 }
+let drawn = 0;
 function show(dt) {
   const g = state.game; scene.update(dt, g, { closing: state.closing, night: Math.min(1, g.nightTime / 2400), jackpots: g.stats.jackpots }); scene.draw(); fx.draw(dt); if (state.phase === 'play') { ui.render(dt); ui.hint(hint(g)); }
 }
@@ -136,10 +153,12 @@ async function boot() {
   const rec = await saver.load();
   if (rec && !params.has('fresh')) { state.game = rec.game; state.savedAt = rec.savedAt; state.hasSave = true; } else state.game = new Game(newSeed());
   try { scene = new Scene($('scene'), { quality: prefs.quality }); } catch (e) { $('loading').innerHTML = '<b>No 3D here</b><span>This game needs WebGL. Try another browser, or turn on hardware acceleration.</span>'; throw e; }
+  if (scene.software && !MANUAL) { pace.done = true; scene.setQuality('low'); scene.starve(); prefs.fps = 30; setTimeout(() => ui.toast('This browser draws without your graphics card. Turning on hardware acceleration makes the game smoother and cooler'), 6000); }
   fx = new Fx($('fx')); ui = new UI({ getGame: () => state.game, act }); ui.pictures = scene.pictures; $('muteBtn').classList.toggle('off', audio.muted);
   layout(); window.addEventListener('resize', layout); if (scene.seat !== state.game.seat) scene.setView('title', state.game.seat);
   document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('keyup', (e) => { if (e.code === 'Space') hold(false); }); window.addEventListener('blur', () => hold(false));
   const wake = () => audio.unlock(); window.addEventListener('pointerdown', wake, { capture: true }); window.addEventListener('keydown', wake, { capture: true });
+  for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) window.addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
   const cv = $('scene'); cv.addEventListener('pointerdown', (e) => { if (state.view === 'seat') hold(true); else if (state.phase === 'play') { const i = scene.pick(e.clientX, e.clientY); if (i >= 0 && state.view !== 'counter') sit(i); } });
   $('shoot').addEventListener('pointerdown', () => hold(true)); window.addEventListener('pointerup', () => hold(false)); window.addEventListener('pointercancel', () => hold(false)); cv.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('pointermove', (e) => { scene.mouse.x = (e.clientX / innerWidth) * 2 - 1; scene.mouse.y = (e.clientY / innerHeight) * 2 - 1; });
@@ -156,6 +175,7 @@ async function boot() {
 window.__pw = {
   state, get game() { return state.game; }, get scene() { return scene; }, get ui() { return ui; }, audio,
   advance(sec) { const g = state.game; for (let t = 0; t < sec; t += 0.25) { g.step(Math.min(0.25, sec - t)); flush(); } ui.render(0, true); return g.time; },
+  get frames() { return drawn; }, get rate() { return wantFps(performance.now()); },
   save() { return saver.save(state.game); }, sit, setView, still: MANUAL, // still: no drawing of its own (software 3D is slow); settle() draws
   settle() { for (let i = 0; i < 100; i++) scene.update(1 / 30, state.game, { closing: state.closing, night: 0.4, jackpots: state.game.stats.jackpots }); show(1 / 30); }, // let the camera arrive, then draw one frame
 };
