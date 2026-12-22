@@ -173,7 +173,7 @@ async function boot() {
 
 // Hooks for the browser smoke test (tests/smoke.mjs). Keep these.
 window.__pw = {
-  state, get game() { return state.game; }, get scene() { return scene; }, get ui() { return ui; }, audio,
+  state, get game() { return state.game; }, get scene() { return scene; }, get ui() { return ui; }, get fx() { return fx; }, audio,
   advance(sec) { const g = state.game; for (let t = 0; t < sec; t += 0.25) { g.step(Math.min(0.25, sec - t)); flush(); } ui.render(0, true); return g.time; },
   get frames() { return drawn; }, get rate() { return wantFps(performance.now()); },
   save() { return saver.save(state.game); }, sit, setView, still: MANUAL, // still: no drawing of its own (software 3D is slow); settle() draws
