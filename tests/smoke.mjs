@@ -23,17 +23,16 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const errors = []; const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
-function watch(p) { p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(String(e.stack || e))); p.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(m.text()); }); p.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`)); }
+function watch(p) { p.setDefaultTimeout(60000); p.on('pageerror', (e) => errors.push(String(e.stack || e))); p.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(m.text()); }); p.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`)); }
 const ready = (p) => p.waitForSelector('body[data-ready="1"]', { timeout: 90000 });
 let page;
 const st = (fn, arg) => page.evaluate(fn, arg); const advance = (sec) => st((s) => window.__pw.advance(s), sec);
-// Drawing is off while the test works; a picture lets the camera arrive and draws one frame.
-const still = () => st(() => { window.__pw.still = true; });
+// With ?manual the page draws nothing by itself; a picture lets the camera arrive and draws one frame.
 const shot = async (name) => { await st(() => window.__pw.settle()); await page.waitForTimeout(350); await page.screenshot({ path: `${OUT}/${name}.png` }); };
 const click = (sel) => page.locator(sel).first().click({ force: true });
 
 if (part === 'play') {
-page = await context.newPage(); watch(page); await page.goto(`${base}?seed=4242&manual`); await ready(page); await still(); await shot('01-title');
+page = await context.newPage(); watch(page); await page.goto(`${base}?seed=4242&manual`); await ready(page); await shot('01-title');
 check(await page.locator('#card h1').innerText().then((t) => /Midnight\s+Pachinko/.test(t)), 'title screen');
 await click('[data-act=start]'); await shot('02-seat');
 
@@ -72,11 +71,11 @@ await page.close();
 
 // ---------- saving, coming back two hours later ----------
 if (part === 'return') {
-page = await context.newPage(); watch(page); await page.goto(`${base}?seed=77&manual`); await ready(page); await still(); await click('[data-act=start]');
+page = await context.newPage(); watch(page); await page.goto(`${base}?seed=77&manual`); await ready(page); await click('[data-act=start]');
 const rec = await st(() => { const g = window.__pw.game; g.goldEver = g.gold = 6; g.nights = 2; g.prizes = ['coffee', 'choco']; g.machines[0].beaten = true; g.regs[0] = 10; window.__pw.sit(1); g.balls = 500; window.__pw.save(); return localStorage.getItem('midnight-pachinko.save.v1'); });
 check(!!rec, 'the game saves'); await page.close(); const aged = JSON.stringify({ ...JSON.parse(rec), savedAt: Date.now() - 2 * 3600e3 });
 const later = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await later.addInitScript((r) => { if (!localStorage.getItem('midnight-pachinko.save.v1')) localStorage.setItem('midnight-pachinko.save.v1', r); }, aged);
-page = await later.newPage(); watch(page); await page.goto(`${base}?manual`); await ready(page); await still(); check(await page.locator('[data-act=start]').innerText() === 'Back to your seat', 'the title offers your seat back'); await click('[data-act=start]'); await shot('09-away');
+page = await later.newPage(); watch(page); await page.goto(`${base}?manual`); await ready(page); check(await page.locator('[data-act=start]').innerText() === 'Back to your seat', 'the title offers your seat back'); await click('[data-act=start]'); await shot('09-away');
 const back = await st(() => ({ gold: window.__pw.game.goldEver, balls: Math.floor(window.__pw.game.balls), prizes: window.__pw.game.prizes.length, modal: document.getElementById('modal').dataset.kind })); check(back.gold === 6 && back.prizes === 2, 'gold and prizes came back'); check(back.modal === 'away' && back.balls > 5000, `regulars earned while away (${back.balls} balls)`); await click('#card [data-act=close]');
 
 // ---------- settings, breaking the house ----------
@@ -88,7 +87,7 @@ await st(() => { const g = window.__pw.game; g.machines[5].paid = 40e12 - 5; for
 
 // ---------- a phone held upright ----------
 if (part === 'phone') {
-const phone = await context.newPage(); watch(phone); await phone.setViewportSize({ width: 390, height: 844 }); await phone.goto(`${base}?manual&fresh&seed=7`); await ready(phone); await phone.evaluate(() => { window.__pw.still = true; }); await phone.locator('[data-act=start]').click({ force: true }); await phone.evaluate(() => { const g = window.__pw.game; g.balls = 900; g.stats.earned = 900; g.setDial(59); g.setHold(true); window.__pw.advance(12); }); await phone.evaluate(() => window.__pw.settle()); await phone.waitForTimeout(350); await phone.screenshot({ path: `${OUT}/13-phone.png` });
+const phone = await context.newPage(); watch(phone); await phone.setViewportSize({ width: 390, height: 844 }); await phone.goto(`${base}?manual&fresh&seed=7`); await ready(phone); await phone.locator('[data-act=start]').click({ force: true }); await phone.evaluate(() => { const g = window.__pw.game; g.balls = 900; g.stats.earned = 900; g.setDial(59); g.setHold(true); window.__pw.advance(12); }); await phone.evaluate(() => window.__pw.settle()); await phone.waitForTimeout(350); await phone.screenshot({ path: `${OUT}/13-phone.png` });
 const off = await phone.evaluate(() => [...document.querySelectorAll('#hud button, #tabs button, .seat, #dial, #balls')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && getComputedStyle(e).pointerEvents !== 'none' && getComputedStyle(e).visibility !== 'hidden' && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1); }).map((e) => e.id || e.textContent)); check(!off.length, `everything fits on a phone ${off.join(', ')}`);
 }
 

@@ -156,7 +156,7 @@ async function boot() {
 window.__pw = {
   state, get game() { return state.game; }, get scene() { return scene; }, get ui() { return ui; }, audio,
   advance(sec) { const g = state.game; for (let t = 0; t < sec; t += 0.25) { g.step(Math.min(0.25, sec - t)); flush(); } ui.render(0, true); return g.time; },
-  save() { return saver.save(state.game); }, sit, setView, still: false, // still: stop drawing (software 3D is slow) while a test plays on
+  save() { return saver.save(state.game); }, sit, setView, still: MANUAL, // still: no drawing of its own (software 3D is slow); settle() draws
   settle() { for (let i = 0; i < 100; i++) scene.update(1 / 30, state.game, { closing: state.closing, night: 0.4, jackpots: state.game.stats.jackpots }); show(1 / 30); }, // let the camera arrive, then draw one frame
 };
 boot();
