@@ -4,7 +4,17 @@ import { MACHINES, MACHINE_UPS, HAND_UPS, REGULARS, PRIZES, PERKS } from './data
 import { fmt } from './format.js';
 
 export const $ = (id) => document.getElementById(id);
-const html = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = s; } };
+// Changes only what differs. Numbers tick ten times a second, and a button that was replaced between the press
+// and the release would swallow the click.
+function morph(a, b) {
+  const x = [...a.childNodes]; const y = [...b.childNodes];
+  if (x.length !== y.length || x.some((n, i) => n.nodeName !== y[i].nodeName)) { a.replaceChildren(...y); return; }
+  x.forEach((n, i) => {
+    if (n.nodeType === 3) { if (n.data !== y[i].data) n.data = y[i].data; return; } if (n.nodeType !== 1) return;
+    for (const { name, value } of [...y[i].attributes]) if (n.getAttribute(name) !== value) n.setAttribute(name, value); for (const { name } of [...n.attributes]) if (!y[i].hasAttribute(name)) n.removeAttribute(name); morph(n, y[i]);
+  });
+}
+const html = (el, s) => { if (el._h !== s) { el._h = s; const t = document.createElement('template'); t.innerHTML = s; morph(el, t.content); } };
 const text = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
 const A0 = -220; const A1 = 40; // the dial's sweep in degrees (0 = right, clockwise)
 const rad = (d) => (d * Math.PI) / 180;

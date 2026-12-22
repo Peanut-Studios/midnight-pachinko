@@ -116,7 +116,7 @@ body[data-view]:not([data-view='seat']) :is(#dialBox, #limit, #hint, .look, #tra
 @keyframes bought { 30% { background: #a3602a; } }
 .up.pic { grid-template-columns: 58px 1fr auto; } .up.pic img { grid-row: 1 / 3; width: 58px; height: 58px; object-fit: contain; } .up.pic .n, .up.pic .d { grid-column: 2; } .up.pic .c { grid-column: 3; }
 .up.own { opacity: .72; } .up.own .c { background: none; color: #8fe0b2; }
-.amount { display: flex; gap: 4px; justify-content: flex-end; margin: -28px 0 8px; } .amount button { padding: 3px 9px; border-radius: 7px; font-size: 13px; font-weight: 700; color: var(--dim); } .amount button.on { background: var(--walnut3); color: var(--cream); }
+#body { position: relative; } .amount { position: absolute; top: 11px; right: 12px; display: flex; gap: 2px; } .amount button { padding: 3px 9px; border-radius: 7px; font-size: 13px; font-weight: 700; color: var(--dim); } .amount button.on { background: var(--walnut3); color: var(--cream); }
 .close-card { padding: 13px; border-radius: 12px; background: linear-gradient(#4d2030, #2e1220); border: 1px solid #84405a; margin-bottom: 6px; }
 .close-card b.big { font: 34px/1 Shrikhand; color: #ffd76a; font-weight: 400; } .close-card .row { display: flex; align-items: center; gap: 9px; margin: 3px 0 8px; } .close-card .btn { width: 100%; margin-top: 9px; } .close-card p { font-size: 14px; color: #e6c4c6; }
 #seats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; padding: 10px 10px 12px; border-top: 1px solid var(--line); }
@@ -154,7 +154,7 @@ body[data-view]:not([data-view='seat']) :is(#dialBox, #limit, #hint, .look, #tra
   #panel { left: 0; right: 0; top: auto; width: auto; height: 41dvh; border-left: 0; border-top: 3px solid var(--brass); }
   #hud { inset: 0 0 41dvh 0; }
   #limit { top: 62px; left: auto; right: 12px; transform: none; width: 46%; } #dialBox { padding: 4px 8px 8px; right: 6px; bottom: 6px; } #dial { width: 92px; height: 82px; } #dial svg { width: 92px; height: 92px; } #balls { font-size: 32px; } #tray { min-width: 0; padding: 7px 12px; left: 8px; top: 10px; }
-  #toasts { bottom: 43dvh; } #seats { padding: 6px 8px 8px; } .seat { height: 40px; } #hint { bottom: auto; top: 118px; max-width: 86%; } #trayBtn { bottom: 20px; left: 10px; } #banner b { font-size: 54px; } #service { top: 112px; }
+  #toasts { bottom: 43dvh; left: 10px; transform: none; align-items: flex-start; } .toast { max-width: calc(100vw - 165px); text-align: left; } #seats { padding: 6px 8px 8px; } .seat { height: 40px; } #hint { bottom: auto; top: 118px; max-width: 86%; } #trayBtn { bottom: 20px; left: 10px; } #banner b { font-size: 54px; } #service { top: 112px; }
   #modal.title { background: linear-gradient(#0a040588, #0a0405cc); place-items: center; padding-left: 16px; }
 }
 @media (max-height: 560px) and (orientation: landscape) { :root { --panel: 290px; } #dial { width: 92px; height: 82px; } #dial svg { width: 92px; height: 92px; } #dialBox { padding: 4px 8px 8px; } #balls { font-size: 30px; } #hint { bottom: 20px; } #card h1 { font-size: 48px; } #trayBtn { bottom: 70px; } }

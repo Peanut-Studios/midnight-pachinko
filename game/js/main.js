@@ -80,7 +80,7 @@ function closeUp() {
 
 // ---------- settings ----------
 function openSettings() { openModal('settings', settingsHTML(state.game, { volume: audio.volume, ambience: audio.ambienceOn, music: audio.musicOn, quality: prefs.quality, where: saver.where })); $('code').value = Saver.exportCode(state.game); }
-function setOption(name, v) { if (name === 'quality') { prefs.quality = v; savePrefs(); scene.setQuality(v); } else if (name === 'ambience') audio.setAmbience(v === 'true'); else audio.setMusic(v === 'true'); const code = $('code').value; openSettings(); $('code').value = code; }
+function setOption(name, v) { if (name === 'quality') { prefs.quality = v; prefs.chosen = true; pace.done = true; savePrefs(); scene.setQuality(v); } else if (name === 'ambience') audio.setAmbience(v === 'true'); else audio.setMusic(v === 'true'); const code = $('code').value; openSettings(); $('code').value = code; }
 
 function onClick(ev) {
   if (state.closing && state.closeDone) { state.closeDone(); return; }
@@ -115,8 +115,15 @@ function layout() {
 
 // ---------- the loop ----------
 let last = performance.now();
+// A slow computer gets the light picture by itself, once, unless the player chose one.
+const pace = { t: 0, n: 0, done: MANUAL || prefs.chosen || prefs.quality === 'low' };
+function watchPace(dt) {
+  if (pace.done || state.phase !== 'play' || document.hidden) return; pace.t += dt; pace.n++; if (pace.t < 6) return;
+  if (pace.n / pace.t < 30) { if (++pace.slow >= 2) { pace.done = true; prefs.quality = 'low'; savePrefs(); scene.setQuality('low'); ui.toast('Switched to light graphics so the balls run smoothly'); } } else pace.slow = 0; pace.t = 0; pace.n = 0;
+}
+pace.slow = 0;
 function frame(now) {
-  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now; const g = state.game;
+  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now; const g = state.game; watchPace(dt);
   if (state.phase === 'play' && !MANUAL && !document.hidden && !state.closing && modalKind() !== 'confirm') { g.step(dt); flush(); }
   if (!window.__pw.still) show(dt); requestAnimationFrame(frame);
 }
