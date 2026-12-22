@@ -3,7 +3,7 @@ import { fmt } from './format.js';
 
 export class Fx {
   constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d'); this.pops = []; this.rain = []; this.dpr = 1; }
-  resize(w, h) { this.dpr = Math.min(2, window.devicePixelRatio || 1); this.w = w; this.h = h; this.cv.width = w * this.dpr; this.cv.height = h * this.dpr; }
+  resize(w, h) { this.dpr = Math.min(1.5, window.devicePixelRatio || 1); this.w = w; this.h = h; this.cv.width = w * this.dpr; this.cv.height = h * this.dpr; }
   // Payouts from the same pocket add up instead of piling on top of each other.
   pay(key, x, y, amount, { gold = false, hot = false, gate = false } = {}) {
     const p = this.pops.find((q) => q.key === key && q.t < (gate ? 0.5 : 0.28));

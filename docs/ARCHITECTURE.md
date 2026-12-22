@@ -19,7 +19,8 @@ Board events: `pay{units,x,y,src,gold,hot}, pocket, foul, out, nail{v}, rail, ru
 - `index.html`, `css/style.css`. `body` carries `data-phase` (title, play), `data-view`, and the classes `fever` and `closing`.
 - `ui.js` the panel, handle, hints, toasts. `html()` changes only what differs, so a button is never replaced between press and release. `modals.js` the cards. `main.js` wiring, input, the loop, closing time. `audio.js` all sound. `save.js` localStorage plus an IndexedDB copy, newest wins, and save codes.
 - URL options: `?manual` (time only moves with `__pw.advance`), `?seed=N`, `?fresh`, `?quality=low|high`.
-- `window.__pw`: `state, game, scene, ui, audio, advance(sec), save(), sit(i), setView(v), still, settle()`.
+- `window.__pw`: `state, game, scene, ui, audio, advance(sec), save(), sit(i), setView(v), still, settle(), frames, rate`.
+- Load on the player's computer: `main.js` draws at 60 frames a second while someone plays, 30 while they only watch or a card is open, 15 while another window has the focus, none in a hidden tab, always on an even count of screen refreshes. `scene.js` caps the pixels per frame (`PIXELS`), skips machines out of sight and works the glow out at half size. z's fans ran wild on v1, so keep it that way: check a change with `renderer.info` and never add an animation that runs at the full refresh rate (CSS ones use `steps()`).
 
 ## Checks
 - `tests/playtest.mjs` rules, saves, boards, bot games (worker threads). `tests/smoke.mjs` three browser parts side by side. `tools/audio_check.mjs` loudness and latency. `tools/fonts.py --check` Japanese letters.

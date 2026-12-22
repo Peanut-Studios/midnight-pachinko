@@ -17,6 +17,7 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - Walnut, brass, warm light, 70s carpet circles, pink neon, rain behind the doors. Everything is modeled and painted in code; no image files and no audio files.
 - Fonts: Shrikhand for names and headings, Barlow for text, Barlow Condensed for numbers, DSEG7 for machine counters, Reggae One for Japanese. After adding Japanese text run `python3 tools/fonts.py` (verify fails if a letter is missing).
 - The side panel stays calm: rows appear when they become affordable, one hint at a time, at most two toasts.
+- The game must run cool: frame rate and pixels are capped (see "Load" in `docs/ARCHITECTURE.md`). z stopped the first release because it made the PC fans go crazy.
 - Sounds start at the moment of the action and must stay audible (`tools/audio_check.mjs`).
 - Colors: the `:root` variables in `style.css`, `ink` per machine in `data.js`.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
