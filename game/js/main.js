@@ -45,7 +45,7 @@ function hint(g) {
   if (state.phase !== 'play' || state.view !== 'seat') return '';
   const s = g.stats;
   if (state.right && g.board.wantRight && g.dial < 88) return 'Jackpot! Turn the handle all the way right';
-  if (s.shots < 3) return 'Hold the button (or Space) to shoot balls';
+  if (s.shots < 3) return matchMedia('(pointer: coarse)').matches ? 'Hold the red button to shoot balls' : 'Hold the red button (or Space) to shoot balls';
   if (s.shots < 60 && Math.abs(g.dial - MACHINES[g.seat].aim) > 7 && g.nights === 1) return 'Turn the handle up to the green mark. Balls fly further';
   if (!g.hands.coin && g.balls >= g.cost('coin')) return 'Buy the coin: it keeps the handle firing for you';
   if (g.unlocked(g.seat + 1) && g.machines[g.seat].beaten && g.seat < 5 && !g.machines[g.seat + 1].paid) return `Machine ${g.seat + 2} is open. Press its number to sit down there`;
@@ -118,7 +118,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now; const g = state.game;
   if (state.phase === 'play' && !MANUAL && !document.hidden && !state.closing && modalKind() !== 'confirm') { g.step(dt); flush(); }
-  show(dt); requestAnimationFrame(frame);
+  if (!window.__pw.still) show(dt); requestAnimationFrame(frame);
 }
 function show(dt) {
   const g = state.game; scene.update(dt, g, { closing: state.closing, night: Math.min(1, g.nightTime / 2400), jackpots: g.stats.jackpots }); scene.draw(); fx.draw(dt); if (state.phase === 'play') { ui.render(dt); ui.hint(hint(g)); }
@@ -149,6 +149,7 @@ async function boot() {
 window.__pw = {
   state, get game() { return state.game; }, get scene() { return scene; }, get ui() { return ui; }, audio,
   advance(sec) { const g = state.game; for (let t = 0; t < sec; t += 0.25) { g.step(Math.min(0.25, sec - t)); flush(); } ui.render(0, true); return g.time; },
-  save() { return saver.save(state.game); }, sit, setView,
+  save() { return saver.save(state.game); }, sit, setView, still: false, // still: stop drawing (software 3D is slow) while a test plays on
+  settle() { for (let i = 0; i < 100; i++) scene.update(1 / 30, state.game, { closing: state.closing, night: 0.4, jackpots: state.game.stats.jackpots }); show(1 / 30); }, // let the camera arrive, then draw one frame
 };
 boot();

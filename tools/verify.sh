@@ -8,11 +8,17 @@ cd "$(dirname "$0")/.."
 echo "== template leftovers (the sample game must not ship as this game)"
 node tools/check_sample.mjs
 
+echo "== fonts (every Japanese letter on the page is in the subset)"
+python3 tools/fonts.py --check
+
 echo "== syntax"
 for f in game/js/*.js tests/*.mjs tools/*.mjs; do node --check "$f"; done
 
 echo "== playtest (rules + bot runs)"
 node tests/playtest.mjs
+
+echo "== sound (loudness and latency)"
+node tools/audio_check.mjs
 
 echo "== web build"
 rm -rf build/web
