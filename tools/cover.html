@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Midnight Pachinko cover</title>
+<!-- The itch.io cover, drawn by the game's own 3D parlor. tools/cover.mjs photographs it. -->
+<link rel="stylesheet" href="../game/css/style.css">
+<style>
+html, body { width: 630px; height: 500px; overflow: hidden; background: #0a0405; }
+#scene, #fx { position: absolute; inset: 0; width: 630px; height: 500px; }
+#shade { position: absolute; inset: 0; background: linear-gradient(#0a0405e0 0, #0a040580 22%, transparent 40%, transparent 80%, #0a0405a0); }
+h1 { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 400 82px/.86 Shrikhand; color: #ffeccc; text-shadow: 0 3px 0 #c0241f, 0 6px 0 #7c1210, 0 10px 26px #000c; letter-spacing: -.5px; }
+h1 span { color: #ffd23f; }
+</style>
+<script type="importmap">{ "imports": { "three": "../game/vendor/three/three.module.js", "three/addons/": "../game/vendor/three/addons/" } }</script>
+</head><body>
+<canvas id="scene"></canvas><canvas id="fx"></canvas><div id="shade"></div><h1>Midnight<br><span>Pachinko</span></h1>
+<script type="module">
+import { Game } from '../game/js/logic.js';
+import { Scene } from '../game/js/scene.js';
+import { Fx } from '../game/js/fx.js';
+await Promise.all(['40px Shrikhand', '40px "Reggae One"', '40px DSEG7', '40px "Barlow Condensed"', '500 16px Barlow'].map((f) => document.fonts.load(f, '大当り18A')));
+const q = new URLSearchParams(location.search); const seat = Number(q.get('seat') ?? 3);
+const g = new Game(Number(q.get('seed') ?? 8)); g.machines.forEach((m) => { m.beaten = true; m.pay = 20; }); g.machines[seat].beaten = false; g.hands.right = 1; g.hands.speed = 14; g.balls = 4e6; g.tonight = 9e7; g.sit(seat); g.setDial(56); g.setHold(true); // sitting down lets go of the handle
+const scene = new Scene(document.getElementById('scene'), { quality: 'high' }); scene.setInsets({ right: 0, bottom: -95, top: 112 }); scene.resize(630, 500); scene.setView('seat', seat);
+for (let i = 0; i < 4000 && !(g.board.fever && g.board.fever.round === 1 && g.board.balls.length > 20); i++) { g.step(0.25); scene.handle(g.drain(), g); scene.update(0.03, g, { closing: false, night: 0.3, jackpots: 7 }); } g.setHold(true);
+for (let i = 0; i < 24; i++) { g.step(1 / 30); scene.handle(g.drain(), g); scene.update(1 / 30, g, { closing: false, night: 0.3, jackpots: 7 }); } scene.draw();
+const fx = new Fx(document.getElementById('fx')); fx.resize(630, 500); let s = 5; const real = Math.random; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; fx.shower(70, 0); Math.random = real; for (let i = 0; i < 26; i++) fx.draw(1 / 60);
+document.body.dataset.ready = '1';
+</script></body></html>

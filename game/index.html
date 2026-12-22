@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Midnight Pachinko</title>
+<meta name="description" content="Take a seat, turn the handle, break the house. A first-person pachinko parlor incremental.">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="fx"></canvas>
+<div id="edge"></div>
+
+<div id="hud">
+  <div id="tray" class="plate">
+    <div class="lbl">Balls</div>
+    <div id="balls" class="led">0</div>
+    <div id="income"></div>
+    <div id="gold" class="gold hide"><i class="bar"></i><b>0</b> gold bars</div>
+  </div>
+
+  <div id="limit" data-tip="limit">
+    <div class="row"><span id="limName"></span><span id="limText"></span></div>
+    <div class="track"><i id="limFill"></i></div>
+  </div>
+
+  <div id="tops">
+    <button class="ico" data-act="mute" id="muteBtn" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="wave" d="M16 8q3 4 0 8M18.5 5.5q5.500 6.500 0 13"/><path class="cross" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+    <button class="ico" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button>
+  </div>
+
+  <button class="look l" data-act="look-left" aria-label="Look left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="look r" data-act="look-right" aria-label="Look right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="back" class="btn" data-act="seat">Back to my seat</button>
+
+  <div id="hint"></div>
+  <div id="service"><b>Service time</b><span>All payouts x2</span><i id="serviceBar"></i></div>
+  <button id="trayBtn" data-act="tray">Take the tray</button>
+  <div id="banner"></div>
+
+  <div id="dialBox">
+    <div id="dial" role="slider" aria-label="Handle" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+      <svg viewBox="0 0 120 120">
+        <path id="dialTrack" d=""/><path id="dialGood" d=""/><path id="dialArc" d=""/>
+        <g id="dialKnob"><circle cx="60" cy="60" r="33"/><path d="M60 14l7 16h-14z"/><circle cx="60" cy="60" r="21" class="cap"/></g>
+      </svg>
+      <b id="dialNum">38</b>
+    </div>
+    <div id="dialBtns">
+      <button id="shoot" class="btn big">Hold to shoot</button>
+      <button id="coin" class="btn small hide" data-act="coin">Coin</button>
+    </div>
+  </div>
+</div>
+
+<aside id="panel">
+  <nav id="tabs">
+    <button data-tab="machine" class="on">Machine</button>
+    <button data-tab="regulars">Regulars<i class="dot"></i></button>
+    <button data-tab="prizes">Prizes<i class="dot"></i></button>
+    <button data-tab="gold">Gold<i class="dot"></i></button>
+  </nav>
+  <div id="body"></div>
+  <div id="seats"></div>
+</aside>
+
+<div id="toasts"></div>
+<div id="tip"></div>
+<div id="modal"><div id="card"></div></div>
+<div id="loading"><b>Midnight Pachinko</b><span>Turning on the lights</span></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
